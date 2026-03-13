@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Skill Variance Tracker | 45-Day AI Roadmap</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f0f; color: #e0e0e0; min-height: 100vh; }
+  header { padding: 24px 32px 12px; border-bottom: 0.5px solid #2a2a2a; }
+  header h1 { font-size: 18px; font-weight: 600; color: #fff; }
+  header p  { font-size: 13px; color: #888; margin-top: 4px; }
+  .tab-bar  { display: flex; gap: 4px; padding: 16px 32px 0; }
+  .tab { padding: 7px 16px; font-size: 13px; border-radius: 8px; border: 0.5px solid #2a2a2a; background: transparent; color: #888; cursor: pointer; transition: all .15s; }
+  .tab.active { background: #1e1e1e; color: #fff; border-color: #444; font-weight: 500; }
+  .tab:hover:not(.active) { color: #ccc; border-color: #333; }
+  .pane { display: none; padding: 24px 32px; } .pane.active { display: block; }
+  .section-label { font-size: 11px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: #555; margin-bottom: 14px; }
+  .metric-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 24px; }
+  .metric { background: #1a1a1a; border: 0.5px solid #2a2a2a; border-radius: 10px; padding: 14px 16px; }
+  .metric-val { font-size: 24px; font-weight: 600; color: #fff; }
+  .metric-lbl { font-size: 12px; color: #666; margin-top: 3px; }
+  .skill-row { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; cursor: pointer; padding: 6px 8px; border-radius: 6px; transition: background .1s; }
+  .skill-row:hover { background: #1a1a1a; }
+  .skill-name { font-size: 13px; color: #aaa; width: 148px; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 8px; background: #1e1e1e; border-radius: 4px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 4px; transition: width .5s ease; }
+  .bar-val   { font-size: 12px; font-weight: 600; color: #fff; width: 18px; text-align: right; flex-shrink: 0; }
+  .editor-box { margin-top: 14px; border: 0.5px solid #2a2a2a; border-radius: 10px; padding: 16px; background: #141414; display: none; }
+  .editor-box label { font-size: 13px; font-weight: 500; color: #ddd; display: block; margin-bottom: 10px; }
+  input[type=range] { width: 100%; accent-color: #3B8BD4; }
+  .canvas-wrap { position: relative; width: 100%; }
+  .insight-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .insight-box { border: 0.5px solid #2a2a2a; border-radius: 10px; padding: 16px; background: #141414; }
+  .insight-title { font-size: 13px; font-weight: 600; color: #ddd; margin-bottom: 6px; }
+  .insight-body  { font-size: 13px; color: #888; line-height: 1.6; }
+  @media(max-width:600px) { .metric-row { grid-template-columns: 1fr 1fr; } .insight-grid { grid-template-columns: 1fr; } .pane { padding: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Skill Variance Tracker</h1>
+  <p>T-Shaped Developer Model · Transfer Learning Analysis · 45-Day AI Roadmap</p>
+</header>
+<div class="tab-bar">
+  <button class="tab active" onclick="switchTab('skills')">Skill Variance</button>
+  <button class="tab" onclick="switchTab('tshape')">T-Shape Profile</button>
+  <button class="tab" onclick="switchTab('deps')">Dependency Graph</button>
+  <button class="tab" onclick="switchTab('insights')">Insights</button>
+</div>
+
+<!-- TAB 1 -->
+<div id="pane-skills" class="pane active">
+  <p class="section-label">Skills tracker — click a row to edit your rating</p>
+  <div class="metric-row">
+    <div class="metric"><div class="metric-val" id="avg-score">—</div><div class="metric-lbl">avg rating</div></div>
+    <div class="metric"><div class="metric-val" id="variance-val">—</div><div class="metric-lbl">skill variance</div></div>
+    <div class="metric"><div class="metric-val" id="gap-count">—</div><div class="metric-lbl">gaps (rating ≤ 2)</div></div>
+  </div>
+  <div id="skills-bars"></div>
+  <div class="editor-box" id="editor">
+    <label id="edit-label">Skill</label>
+    <input type="range" min="1" max="5" step="1" id="edit-slider" oninput="updateSkill()">
+    <div style="font-size:12px;color:#666;margin-top:6px;">Rating: <span id="edit-val"></span> / 5</div>
+  </div>
+  <div style="margin-top:24px;position:relative;height:260px;">
+    <canvas id="skillChart"></canvas>
+  </div>
+</div>
+
+<!-- TAB 2 -->
+<div id="pane-tshape" class="pane">
+  <p class="section-label">Radar — broad skills (horizontal bar) vs deep skill (vertical bar)</p>
+  <div class="canvas-wrap" style="max-width:480px;margin:0 auto;">
+    <canvas id="tshapeChart"></canvas>
+  </div>
+  <div class="insight-grid">
+    <div class="insight-box"><div class="insight-title">Deep skill — over-indexed</div><div class="insight-body" id="deep-text">—</div></div>
+    <div class="insight-box"><div class="insight-title">Most neglected broad skill</div><div class="insight-body" id="weak-text">—</div></div>
+  </div>
+</div>
+
+<!-- TAB 3 -->
+<div id="pane-deps" class="pane">
+  <p class="section-label">45-day roadmap as dependency graph — click any node</p>
+  <svg width="100%" viewBox="0 0 680 440" style="max-width:100%">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>
+    <!-- Week nodes row 1 -->
+    <g style="cursor:pointer" onclick="showDep(0)"><rect x="20" y="30" width="120" height="54" rx="8" fill="#0d2b1e" stroke="#1D9E75" stroke-width="0.5"/><text x="80" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="#5DCAA5">Week 1</text><text x="80" y="70" text-anchor="middle" font-size="10" fill="#1D9E75">Dev Environment</text></g>
+    <g style="cursor:pointer" onclick="showDep(1)"><rect x="180" y="30" width="130" height="54" rx="8" fill="#1a1040" stroke="#534AB7" stroke-width="2"/><text x="245" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="#AFA9EC">Week 2 ★</text><text x="245" y="70" text-anchor="middle" font-size="10" fill="#7F77DD">Python Foundations</text></g>
+    <text x="245" y="22" text-anchor="middle" font-size="9" fill="#7F77DD" font-weight="600">BASE MODEL</text>
+    <g style="cursor:pointer" onclick="showDep(2)"><rect x="360" y="30" width="130" height="54" rx="8" fill="#0d1f35" stroke="#185FA5" stroke-width="0.5"/><text x="425" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="#85B7EB">Week 3</text><text x="425" y="70" text-anchor="middle" font-size="10" fill="#378ADD">Data + APIs</text></g>
+    <g style="cursor:pointer" onclick="showDep(3)"><rect x="540" y="30" width="130" height="54" rx="8" fill="#0d1f35" stroke="#185FA5" stroke-width="0.5"/><text x="605" y="52" text-anchor="middle" font-size="12" font-weight="600" fill="#85B7EB">Week 4</text><text x="605" y="70" text-anchor="middle" font-size="10" fill="#378ADD">ML Fundamentals</text></g>
+    <!-- Row 2 -->
+    <g style="cursor:pointer" onclick="showDep(4)"><rect x="180" y="165" width="130" height="54" rx="8" fill="#2b1f08" stroke="#854F0B" stroke-width="0.5"/><text x="245" y="187" text-anchor="middle" font-size="12" font-weight="600" fill="#FAC775">Week 5</text><text x="245" y="205" text-anchor="middle" font-size="10" fill="#BA7517">Prompt Eng.</text></g>
+    <g style="cursor:pointer" onclick="showDep(5)"><rect x="360" y="165" width="130" height="54" rx="8" fill="#1a1040" stroke="#7F77DD" stroke-width="2"/><text x="425" y="187" text-anchor="middle" font-size="12" font-weight="600" fill="#AFA9EC">Week 6 ★</text><text x="425" y="205" text-anchor="middle" font-size="10" fill="#7F77DD">Generative AI</text></g>
+    <text x="425" y="157" text-anchor="middle" font-size="9" fill="#7F77DD" font-weight="600">FINE-TUNED</text>
+    <g style="cursor:pointer" onclick="showDep(6)"><rect x="540" y="165" width="130" height="54" rx="8" fill="#2b0d1a" stroke="#993556" stroke-width="0.5"/><text x="605" y="187" text-anchor="middle" font-size="12" font-weight="600" fill="#F4C0D1">Week 7</text><text x="605" y="205" text-anchor="middle" font-size="10" fill="#D4537E">Capstone / PM</text></g>
+    <!-- Arrows -->
+    <line x1="140" y1="57" x2="178" y2="57" stroke="#1D9E75" stroke-width="1" marker-end="url(#arr)" fill="none"/>
+    <line x1="310" y1="57" x2="358" y2="57" stroke="#185FA5" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr)" fill="none"/>
+    <line x1="490" y1="57" x2="538" y2="57" stroke="#185FA5" stroke-width="1" marker-end="url(#arr)" fill="none"/>
+    <path d="M245 84 L245 135 L245 163" stroke="#854F0B" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr)" fill="none"/>
+    <path d="M245 84 L245 120 L425 120 L425 163" stroke="#7F77DD" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr)" fill="none"/>
+    <path d="M605 84 L605 130 L490 130 L490 163" stroke="#7F77DD" stroke-width="1" stroke-dasharray="4 3" marker-end="url(#arr)" fill="none"/>
+    <line x1="310" y1="192" x2="358" y2="192" stroke="#7F77DD" stroke-width="1" marker-end="url(#arr)" fill="none"/>
+    <line x1="490" y1="192" x2="538" y2="192" stroke="#993556" stroke-width="1" marker-end="url(#arr)" fill="none"/>
+    <path d="M245 84 Q295 350 415 221" stroke="#7F77DD" stroke-width="0.5" stroke-dasharray="3 5" fill="none" opacity="0.4"/>
+    <text x="296" y="345" font-size="10" fill="#7F77DD" text-anchor="middle" opacity="0.6">transfer learning path</text>
+    <!-- Info panel -->
+    <rect x="20" y="295" width="640" height="130" rx="8" fill="#141414" stroke="#2a2a2a" stroke-width="0.5"/>
+    <text id="dep-title" x="38" y="320" font-size="13" font-weight="600" fill="#ddd">Click any week node above</text>
+    <text id="dep-b1" x="38" y="340" font-size="11" fill="#888">See what this week teaches and how it enables later weeks.</text>
+    <text id="dep-b2" x="38" y="358" font-size="11" fill="#666"></text>
+    <text id="dep-b3" x="38" y="378" font-size="10" fill="#555" font-style="italic"></text>
+  </svg>
+</div>
+
+<!-- TAB 4 -->
+<div id="pane-insights" class="pane">
+  <p class="section-label">Transfer learning analysis</p>
+  <div style="display:grid;gap:12px;">
+    <div class="insight-box"><div class="insight-title">Why Week 2 = Base Model</div><div class="insight-body">Python Foundations encodes general-purpose representations — loops, functions, APIs, file I/O — that every later week reuses without relearning. Week 6 Generative AI doesn't re-learn how to call an API; it fine-tunes those skills toward LLM-specific patterns. Weak Week 2 = poor base model = all downstream tasks underperform.</div></div>
+    <div class="insight-box"><div class="insight-title">Roadmap as Dependency Graph</div><div class="insight-body">In PM, roadmaps are not timelines — they are dependency graphs. A feature on Week 6 that depends on Week 2 cannot ship if Week 2 is incomplete, exactly like a frontend UI cannot be tested before the backend API exists. Identify your critical path and protect it.</div></div>
+    <div class="insight-box"><div class="insight-title">T-Shaped Developer</div><div class="insight-body">Over-indexing on the vertical bar (one deep skill) makes you indispensable in one narrow context and invisible everywhere else. The horizontal bar is what enables cross-functional collaboration, system thinking, and PM-engineering communication. Gaps in the horizontal bar are missing training data — treat them as a collection sprint.</div></div>
+  </div>
+</div>
+
+<script>
+const SKILLS=[{name:"Python",category:"deep",rating:4},{name:"Data Structures",category:"deep",rating:3},{name:"APIs / HTTP",category:"broad",rating:3},{name:"Git & CLI",category:"broad",rating:3},{name:"SQL / Databases",category:"broad",rating:2},{name:"ML Concepts",category:"broad",rating:2},{name:"Prompt Eng.",category:"broad",rating:3},{name:"Product Thinking",category:"broad",rating:2},{name:"Data Viz",category:"broad",rating:1},{name:"System Design",category:"broad",rating:2},{name:"Gen AI / LLMs",category:"broad",rating:2},{name:"Communication",category:"broad",rating:3}];
+const DEP=[{t:"Week 1 — Dev Environment",b1:"Sets up VS Code, Python, virtual envs, terminal basics.",b2:"Enables: everything. No environment = no code.",b3:"Transfer learning: hardware layer before training begins."},
+{t:"Week 2 — Python Foundations ★  BASE MODEL",b1:"Loops, functions, OOP, file I/O, error handling, pip packages.",b2:"Enables: Week 3 (data parsing), Week 4 (ML libs), Week 5 (API calls), Week 6 (LLM SDKs).",b3:"Transfer learning: pre-trained weights — reused and never re-learned downstream."},
+{t:"Week 3 — Data + APIs",b1:"REST calls, JSON parsing, Pandas basics, web scraping.",b2:"Enables: Week 4 datasets, Week 6 LLM API calls, Week 7 live demos.",b3:"PM analogy: Backend API is the prerequisite for Frontend UI."},
+{t:"Week 4 — ML Fundamentals",b1:"Regression, classification, Scikit-learn, model evaluation metrics.",b2:"Enables: Week 6 (context to distinguish GenAI vs classical ML).",b3:"Transfer learning: adds domain knowledge on top of the base model."},
+{t:"Week 5 — Prompt Engineering",b1:"System prompts, few-shot, chain-of-thought, RAG basics.",b2:"Enables: Week 6 GenAI application patterns.",b3:"Fine-tuning stage: specialising the base Python skills for language tasks."},
+{t:"Week 6 — Generative AI ★  FINE-TUNED",b1:"LLM APIs, embeddings, agents, tool use, RAG pipelines.",b2:"Depends on ALL prior weeks. Fails without solid Python foundation.",b3:"Transfer learning: final task head attached to frozen base model."},
+{t:"Week 7 — Capstone / PM",b1:"Build a full product: spec, build, deploy, present.",b2:"Depends on Week 6 for AI layer, all prior weeks for implementation.",b3:"PM analogy: product launch. Every dependency must be green before ship."}];
+
+let activeIdx=null,skillChart=null,tChart=null;
+function barColor(r,c){if(c==="deep")return"#534AB7";if(r>=4)return"#1D9E75";if(r>=3)return"#3B8BD4";if(r===2)return"#BA7517";return"#E24B4A";}
+function renderBars(){
+  const c=document.getElementById("skills-bars");c.innerHTML="";
+  SKILLS.forEach((s,i)=>{const d=document.createElement("div");d.className="skill-row";d.onclick=()=>selectSkill(i);
+  d.innerHTML=`<span class="skill-name">${s.name}</span><div class="bar-track"><div class="bar-fill" style="width:${s.rating/5*100}%;background:${barColor(s.rating,s.category)}"></div></div><span class="bar-val">${s.rating}</span>`;
+  c.appendChild(d);});updateMetrics();renderSkillChart();renderTshape();}
+function updateMetrics(){const v=SKILLS.map(s=>s.rating),avg=(v.reduce((a,b)=>a+b,0)/v.length),vari=(v.reduce((a,b)=>a+Math.pow(b-avg,2),0)/v.length),gaps=v.filter(x=>x<=2).length;
+  document.getElementById("avg-score").textContent=avg.toFixed(1);document.getElementById("variance-val").textContent=vari.toFixed(2);document.getElementById("gap-count").textContent=gaps;}
+function selectSkill(i){activeIdx=i;const ed=document.getElementById("editor");ed.style.display="block";document.getElementById("edit-label").textContent=SKILLS[i].name;document.getElementById("edit-slider").value=SKILLS[i].rating;document.getElementById("edit-val").textContent=SKILLS[i].rating;}
+function updateSkill(){if(activeIdx===null)return;const v=parseInt(document.getElementById("edit-slider").value);SKILLS[activeIdx].rating=v;document.getElementById("edit-val").textContent=v;renderBars();}
+function renderSkillChart(){const ctx=document.getElementById("skillChart");if(skillChart)skillChart.destroy();
+  skillChart=new Chart(ctx,{type:"bar",data:{labels:SKILLS.map(s=>s.name),datasets:[{label:"Rating",data:SKILLS.map(s=>s.rating),backgroundColor:SKILLS.map(s=>barColor(s.rating,s.category)),borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:"#888",font:{size:10},maxRotation:40,autoSkip:false},grid:{color:"#1e1e1e"}},y:{min:0,max:5,ticks:{color:"#666",stepSize:1},grid:{color:"#1e1e1e"}}}}});}
+function renderTshape(){const ctx=document.getElementById("tshapeChart");if(tChart)tChart.destroy();
+  const ang=SKILLS.map((_,i)=>i*2*Math.PI/SKILLS.length);
+  tChart=new Chart(ctx,{type:"radar",data:{labels:SKILLS.map(s=>s.name),datasets:[{label:"Your profile",data:SKILLS.map(s=>s.rating),backgroundColor:"rgba(59,139,212,0.15)",borderColor:"#3B8BD4",borderWidth:1.5,pointBackgroundColor:SKILLS.map(s=>barColor(s.rating,s.category)),pointRadius:5}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{r:{min:0,max:5,ticks:{stepSize:1,color:"#555",backdropColor:"transparent"},grid:{color:"#2a2a2a"},pointLabels:{color:"#999",font:{size:11}}}}}});
+  const deep=SKILLS.filter(s=>s.category==="deep").sort((a,b)=>b.rating-a.rating);
+  const weak=SKILLS.filter(s=>s.category==="broad").sort((a,b)=>a.rating-b.rating);
+  document.getElementById("deep-text").textContent=deep[0]?`${deep[0].name} (${deep[0].rating}/5) — you are over-indexing here.`:"—";
+  document.getElementById("weak-text").textContent=weak[0]?`${weak[0].name} (${weak[0].rating}/5) — needs the most attention.`:"—";}
+function showDep(i){const d=DEP[i];document.getElementById("dep-title").textContent=d.t;document.getElementById("dep-b1").textContent=d.b1;document.getElementById("dep-b2").textContent=d.b2;document.getElementById("dep-b3").textContent=d.b3;}
+function switchTab(n){document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));document.querySelectorAll(".pane").forEach(p=>p.classList.remove("active"));document.querySelector(`[onclick="switchTab('${n}')"]`).classList.add("active");document.getElementById("pane-"+n).classList.add("active");if(n==="tshape")setTimeout(renderTshape,50);}
+renderBars();
+</script>
+</body>
+</html>
